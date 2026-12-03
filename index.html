@@ -189,10 +189,10 @@
     <script type="module">
         // Multiple CDN mirrors for the engine/wasm so a blocked mirror falls back automatically
         const CDN_LIST = [
-            "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14",
-            "https://unpkg.com/@mediapipe/tasks-vision@0.10.14",
-            "https://cdn.bstatic.com/static/mediapipe/tasks-vision/0.10.14",
-            "https://cdn.staticfile.net/@mediapipe/tasks-vision/0.10.14"
+            "https://gcore.jsdelivr.net/npm/@mediapipe/tasks-vision/0.10.14",
+            "https://registry.npmmirror.com/@mediapipe/tasks-vision/0.10.14/files",
+            "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/0.10.14",
+            "https://unpkg.com/@mediapipe/tasks-vision/0.10.14"
         ];
         let HandLandmarker = null, FilesetResolver = null;
         let CDN = CDN_LIST[0];
@@ -576,7 +576,7 @@
                 let engineErr = null;
                 for (const cdn of CDN_LIST) {
                     try {
-                        setStatus("Loading hand engine… (" + cdn.split("//")[1].slice(0,18) + ")");
+                        setStatus("Loading hand engine… (" + cdn.split("//")[1].slice(0,22) + ")");
                         const mod = await withTimeout(import(cdn + "/vision_bundle.mjs"), 15000, "engine");
                         HandLandmarker = mod.HandLandmarker;
                         FilesetResolver = mod.FilesetResolver;
@@ -588,20 +588,23 @@
                 if (engineErr) throw engineErr;
             }
             let resolver = null, resolverErr = null;
-            for (const cdn of CDN_LIST) {
+            const wasmOrder = [CDN, ...CDN_LIST.filter(c => c !== CDN)];
+            for (const cdn of wasmOrder) {
                 try {
-                    setStatus("Loading hand wasm…");
+                    setStatus("Loading hand wasm… (" + cdn.split("//")[1].slice(0,22) + ")");
                     resolver = await withTimeout(FilesetResolver.forVisionTasks(cdn + "/wasm"), 15000, "wasm");
                     resolverErr = null;
                     break;
                 } catch (e) { resolverErr = e; console.warn("wasm cdn failed", cdn, e); }
             }
             if (resolverErr || !resolver) throw resolverErr || new Error("wasm load failed");
-            // Try official CDN model first (reliable), then local file as backup
+            // gh mirrors (China-fast) first, then local file, then official google CDN
             const modelPaths = [
-                "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-                "https://cdn.jsdelivr.net/npm/@mediapipe/hand_landmarker@0.10.14/hand_landmarker.task",
-                "./hand_landmarker.task"
+                "https://gcore.jsdelivr.net/gh/yanbi789/happy@main/hand_landmarker.task",
+                "https://fastly.jsdelivr.net/gh/yanbi789/happy@main/hand_landmarker.task",
+                "https://cdn.jsdelivr.net/gh/yanbi789/happy@main/hand_landmarker.task",
+                "./hand_landmarker.task",
+                "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
             ];
             let lastErr = null;
             for (const modelAssetPath of modelPaths) {
@@ -612,8 +615,8 @@
                             baseOptions: { modelAssetPath, delegate },
                             runningMode: "VIDEO", numHands: 2,
                             minHandDetectionConfidence: 0.3, minHandPresenceConfidence: 0.3, minTrackingConfidence: 0.3
-                        }), 25000, "model");
-                        setStatus("Model ready ✅ (" + delegate + ") Pinch fingertips to trigger.");
+                        }), 40000, "model");
+                        setStatus("Ready ✅ (" + delegate + ") Put hand in view, pinch thumb+finger.");
                         return;
                     } catch (err) {
                         lastErr = err;
