@@ -280,6 +280,7 @@
         let muted = false;
         let handLandmarker = null;
         let modelDelegate = "";
+        let resolverRef = null, modelPathRef = "";
         let running = false;
         let cameraStarted = false;
         // per-hand pinch edge state: was each finger pinched last frame?
@@ -828,7 +829,9 @@
             }
         }
 
+        let lastResultAt = 0;
         function onResults(res) {
+            lastResultAt = performance.now();
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             const n = (res.landmarks && res.landmarks.length) || 0;
             // visible debug: how many hands are detected right now
@@ -901,19 +904,15 @@
                 "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
             ];
             let lastErr = null;
-            // Phones often fail GPU/WebGL silently and still "start" the graph but never
-            // detect; force CPU for reliability. Only fall back to GPU if CPU truly unavailable.
             for (const modelAssetPath of modelPaths) {
-                for (const delegate of ["CPU", "GPU"]) {
+                // GPU first on phones: CPU inference can be so slow it returns empty every frame;
+                // GPU/WebGL usually works on modern Android/iOS Chrome. Fall back to CPU only if GPU fails.
+                for (const delegate of ["GPU", "CPU"]) {
                     try {
                         setStatus("Loading model (" + delegate + ")…");
-                        handLandmarker = await withTimeout(HandLandmarker.createFromOptions(resolver, {
-                            baseOptions: { modelAssetPath, delegate },
-                            runningMode: "VIDEO", numHands: 2,
-                            // 放宽检测阈值：手机上手离镜头近、角度斜，0.2 太严容易一直判不到
-        minHandDetectionConfidence: 0.1, minHandPresenceConfidence: 0.1, minTrackingConfidence: 0.1
-                        }), 40000, "model");
+                        handLandmarker = await buildLandmarker(resolver, modelAssetPath, delegate, withTimeout);
                         modelDelegate = delegate;
+                        resolverRef = resolver; modelPathRef = modelAssetPath;
                         setStatus("✅ Ready (" + delegate + ") — put hand in view, pinch thumb+finger.");
                         return;
                     } catch (err) {
@@ -923,6 +922,33 @@
                 }
             }
             throw lastErr || new Error("Model could not be initialized");
+        }
+
+        async function buildLandmarker(resolver, modelAssetPath, delegate, withTimeout) {
+            return withTimeout(HandLandmarker.createFromOptions(resolver, {
+                baseOptions: { modelAssetPath, delegate },
+                runningMode: "VIDEO", numHands: 2,
+                minHandDetectionConfidence: 0.1, minHandPresenceConfidence: 0.1, minTrackingConfidence: 0.1
+            }), 40000, "model");
+        }
+
+        // Auto-rebuild with the other delegate if the current one never calls back.
+        let autoRetried = false;
+        async function retryOtherDelegate() {
+            if (autoRetried || !resolverRef) return;
+            autoRetried = true;
+            const other = modelDelegate === "GPU" ? "CPU" : "GPU";
+            setStatus("🔄 切换到 " + other + " 模式重试…");
+            try {
+                const lm = await buildLandmarker(resolverRef, modelPathRef, other, (p, ms) => p);
+                if (handLandmarker && handLandmarker.close) { try { handLandmarker.close(); } catch (e) {} }
+                handLandmarker = lm;
+                modelDelegate = other;
+                lastResultAt = 0; modelReadyAt = performance.now();
+                setStatus("✅ 已切换 " + other + "，把手放镜头前");
+            } catch (e) {
+                setStatus("❌ " + other + " 也失败: " + e.message);
+            }
         }
 
         async function startCam() {
@@ -991,20 +1017,28 @@
             }
         }
 
-        let lastDetectTs = 0;
+        let lastDetectTs = 0, modelReadyAt = 0;
         async function loop() {
             if (!running) return;
             if (video.readyState >= 2) {
                 const vw = video.videoWidth || 0, vh = video.videoHeight || 0;
                 if (!handLandmarker) {
+                    modelReadyAt = 0;
                     if (topStatus) topStatus.innerText = "⏳ 模型未就绪（" + (vw ? "视频" + vw + "x" + vh : "无视频") + "）";
                 } else if (vw === 0) {
                     if (topStatus) topStatus.innerText = "⏳ 视频还没出画面，请允许摄像头";
                 } else {
+                    if (modelReadyAt === 0) modelReadyAt = performance.now();
                     try {
                         // Monotonic timestamp: video.currentTime can be 0 or jump; keep strictly increasing.
                         lastDetectTs = Math.max(lastDetectTs + 1, performance.now());
                         handLandmarker.detectForVideo(video, lastDetectTs, onResults);
+                        // Heartbeat: if onResults never fires within 3s after ready, delegate likely incompatible.
+                        const sinceReady = performance.now() - modelReadyAt;
+                        if (lastResultAt === 0 && sinceReady > 3000 && !autoRetried) {
+                            if (topStatus) topStatus.innerText = "⚠️ 模型(" + modelDelegate + ")已加载但检测回调未触发，自动切换…";
+                            retryOtherDelegate();
+                        }
                     } catch (e) {
                         console.warn("detectForVideo error:", e);
                         if (topStatus) topStatus.innerText = "❌ 检测报错: " + e.message;
