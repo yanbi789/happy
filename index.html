@@ -204,7 +204,7 @@
 
     <!-- Effect toggles -->
     <div class="fx-toggles" id="fxToggles">
-        <h4>✨ 特效开关</h4>
+        <h4 id="fxTogglePanelTitle" style="cursor:pointer">✨ 单独设置（点我展开/收起）</h4>
         <label><input type="checkbox" id="fx-love" checked> 💖 I love you（左手食指）</label>
         <label><input type="checkbox" id="fx-verymuch" checked> 🌟 very much（左手无名指）</label>
         <label><input type="checkbox" id="fx-kiss" checked> 💋 Kiss（左手小指）</label>
@@ -833,11 +833,36 @@
 
         // ===== Effect switches panel =====
         const fxToggles = document.getElementById("fxToggles");
-        fxToggleBtn.addEventListener("click", () => fxToggles.classList.toggle("show"));
-        [["fx-love","love"],["fx-verymuch","verymuch"],["fx-kiss","kiss"],["fx-bday","bday"],
-         ["fx-bloom","bloom"],["fx-firework","firework"],["fx-blow","blow"]].forEach(([id,key]) => {
-            document.getElementById(id).addEventListener("change", e => { fxOn[key] = e.target.checked; });
+        const fxPanelTitle = document.getElementById("fxTogglePanelTitle");
+        // Tap the panel title to expand/collapse the per-effect checkboxes.
+        fxPanelTitle.addEventListener("click", () => fxToggles.classList.toggle("show"));
+        const FX_KEYS = [["fx-love","love"],["fx-verymuch","verymuch"],["fx-kiss","kiss"],["fx-bday","bday"],
+         ["fx-bloom","bloom"],["fx-firework","firework"],["fx-blow","blow"]];
+        // Master toggle: tap the button to turn ALL effects on/off at once; the list below
+        // still allows per-effect control. Button label reflects the master state.
+        function refreshFxBtn() {
+            const allOn = FX_KEYS.every(([,k]) => fxOn[k]);
+            fxToggleBtn.innerText = allOn ? "✨ 特效开关（全开）" : "✨ 特效开关（已关）";
+        }
+        fxToggleBtn.addEventListener("click", () => {
+            const allOn = FX_KEYS.every(([,k]) => fxOn[k]);
+            const next = !allOn;
+            FX_KEYS.forEach(([id,key]) => {
+                fxOn[key] = next;
+                const cb = document.getElementById(id);
+                if (cb) cb.checked = next;
+            });
+            refreshFxBtn();
+            // keep the panel expanded so the user sees the synced checkboxes
+            fxToggles.classList.add("show");
         });
+        FX_KEYS.forEach(([id,key]) => {
+            document.getElementById(id).addEventListener("change", e => {
+                fxOn[key] = e.target.checked;
+                refreshFxBtn();
+            });
+        });
+        refreshFxBtn();
 
         // ===== Screen recorder: camera + fx canvas composited =====
         const recBtnEl = recBtn;
