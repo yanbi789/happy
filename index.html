@@ -132,6 +132,7 @@
         </div>
         <div class="tip">Pinch fingertips to trigger. Left index = I love you · Left ring = very much · Left pinky = Kiss · Right index/middle = Happy birthday · Right pinky = Bloom.</div>
         <div class="status" id="status">Waiting…</div>
+        <div class="status" id="debug" style="color:#888;font-size:12px"></div>
         </div>
     </div>
 
@@ -166,7 +167,7 @@
         const CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
         let HandLandmarker = null, FilesetResolver = null;
 
-        const sensitivity = 0.55;   // normalized pinch ratio (tip-to-thumb / wrist-to-thumb-base)
+        const sensitivity = 0.75;   // normalized pinch ratio (tip-to-thumb / wrist-to-thumb-base); higher = easier pinch
         const cooldown = 350;
         let lastTrigger = 0;
         let audioCtx = null;
@@ -195,6 +196,7 @@
         const muteBtn = document.getElementById("muteBtn");
         const bigTextEl = document.getElementById("bigText");
         const statusEl = document.getElementById("status");
+        const debugEl = document.getElementById("debug");
         const cakeScene = document.getElementById("cakeScene");
         const cakeHint = document.getElementById("cakeHint");
         const candlesEl = document.getElementById("candles");
@@ -507,6 +509,9 @@
 
         function onResults(res) {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const n = (res.landmarks && res.landmarks.length) || 0;
+            // visible debug: how many hands are detected right now
+            if (debugEl) debugEl.innerText = "Hands: " + n;
             if (!res.landmarks || res.landmarks.length === 0) return;
             for (let h = 0; h < res.landmarks.length; h++) {
                 const lm = res.landmarks[h];
@@ -600,10 +605,10 @@
 
                 // Load the hand model in the background; failure must not hide the video
                 initMP().then(() => {
-                    setStatus("Ready! Left pinch = I love you very much · Right pinch = Happy birthday to you.");
+                    setStatus("Ready! Put hand in view, pinch thumb+finger to trigger.");
                 }).catch(err => {
                     console.error(err);
-                    setStatus("Camera is on, but the hand model failed to load: " + err.message);
+                    setStatus("Model failed: " + err.message + " — reload page and allow network.");
                 });
             } catch (err) {
                 console.error(err);
@@ -624,7 +629,11 @@
         async function loop() {
             if (!running) return;
             if (video.readyState >= 2 && handLandmarker) {
-                handLandmarker.detectForVideo(video, performance.now(), onResults);
+                try {
+                    handLandmarker.detectForVideo(video, performance.now(), onResults);
+                } catch (e) {
+                    console.warn("detectForVideo error:", e);
+                }
             }
             requestAnimationFrame(loop);
         }
