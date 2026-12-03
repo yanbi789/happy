@@ -200,6 +200,7 @@
             <button id="cakeBtn" class="alt" disabled>🎂 点蜡烛</button>
             <button id="muteBtn">Mute</button>
             <button id="testBtn" style="background:linear-gradient(135deg,#7ec8ff,#5a9bff)">🔍 测试识别</button>
+            <button id="testSoundBtn" style="background:linear-gradient(135deg,#ff9ecb,#ff7ab0)">🔊 测试音</button>
             <button id="musicBtn" style="background:linear-gradient(135deg,#9b8cff,#7a6bff)">🎵 音乐</button>
             <button id="recBtn" style="background:linear-gradient(135deg,#ff7a7a,#e85555)">⏺ 录屏</button>
             <button id="fxToggleBtn" style="background:linear-gradient(135deg,#6fd6a0,#4fc080)">✨ 特效开关</button>
@@ -323,6 +324,7 @@
         const cakeBtn = document.getElementById("cakeBtn");
         const muteBtn = document.getElementById("muteBtn");
         const testBtn = document.getElementById("testBtn");
+        const testSoundBtn = document.getElementById("testSoundBtn");
         const musicBtn = document.getElementById("musicBtn");
         const recBtn = document.getElementById("recBtn");
         const fxToggleBtn = document.getElementById("fxToggleBtn");
@@ -359,12 +361,15 @@
         // ===== Web Audio =====
         function initAudio() {
             if (audioCtx) { resumeAudio(); return; }
-            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const AC = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AC();
             resumeAudio();
         }
         function resumeAudio() {
-            if (audioCtx && audioCtx.state === "suspended") {
-                audioCtx.resume().catch(e => console.warn("audio resume failed:", e));
+            if (audioCtx && audioCtx.state !== "running") {
+                audioCtx.resume().then(() => {
+                    if (topStatus) topStatus.innerText = "🔊 音频已就绪 (state=" + audioCtx.state + ")";
+                }).catch(e => console.warn("audio resume failed:", e));
             }
         }
         function playTone(freq, dur, type = "sine", volume = 0.22) {
@@ -767,6 +772,9 @@
             if (cameraStarted) return;
             startBtn.disabled = true;
             setStatus("Requesting camera…");
+            // 立即在用户手势里解锁音频，避免被浏览器自动播放策略挂起
+            initAudio();
+            unlockTTS();
 
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
                 setStatus("Camera API unavailable. Please open this page over HTTPS in a modern browser.");
@@ -776,8 +784,6 @@
             }
 
             try {
-                initAudio();
-                unlockTTS();
                 const stream = await navigator.mediaDevices.getUserMedia({
                     video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false
                 });
@@ -977,6 +983,17 @@
                 console.error("test init failed", err);
                 setStatus("❌ 模型加载失败: " + (err && err.message ? err.message : err));
             }
+        });
+
+        // Test-sound button: play effect tone + voice directly, no hand needed
+        bindTap(testSoundBtn, () => {
+            initAudio();
+            resumeAudio();
+            playSpark();
+            setTimeout(() => playKiss(), 400);
+            setTimeout(() => playBloom(), 800);
+            speak("I love you! Happy birthday to you!");
+            if (topStatus) topStatus.innerText = "🔊 测试音已播放 (audio=" + (audioCtx ? audioCtx.state : "null") + ")";
         });
 
         if (window.speechSynthesis) speechSynthesis.getVoices();
