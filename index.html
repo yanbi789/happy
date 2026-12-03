@@ -133,6 +133,50 @@
         .flame.out { display: none; }
         .cake-hint { color: #cfe3ff; font-size: 14px; margin-top: 26px; text-align: center; padding: 0 24px; }
         .cake-close { position: absolute; top: 18px; right: 18px; background: rgba(255,255,255,0.15); }
+
+        /* ===== Music bar ===== */
+        .music-bar {
+            position: fixed; bottom: 78px; left: 50%; transform: translateX(-50%);
+            z-index: 10; background: rgba(255,255,255,0.88); backdrop-filter: blur(10px);
+            padding: 8px 12px; border-radius: 18px; box-shadow: 0 6px 24px rgba(232,136,184,0.18);
+            display: flex; align-items: center; gap: 8px; max-width: 94vw; font-size: 13px; color: #b84f88;
+        }
+        .music-bar .m-title { max-width: 38vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .music-bar button { padding: 7px 12px; font-size: 13px; border-radius: 12px; }
+        .music-bar input[type=range] { width: 80px; accent-color: #e888b8; }
+
+        /* ===== Effect toggles panel ===== */
+        .fx-toggles {
+            position: fixed; top: 60px; left: 16px; z-index: 10;
+            background: rgba(255,255,255,0.88); backdrop-filter: blur(10px);
+            padding: 10px 14px; border-radius: 16px; box-shadow: 0 6px 24px rgba(232,136,184,0.18);
+            font-size: 13px; color: #b84f88; max-width: 46vw; display: none;
+        }
+        .fx-toggles.show { display: block; }
+        .fx-toggles h4 { font-size: 13px; margin-bottom: 6px; color: #d66f9f; }
+        .fx-toggles label { display: flex; align-items: center; gap: 6px; padding: 3px 0; cursor: pointer; }
+        .fx-toggles input { accent-color: #e888b8; }
+
+        /* ===== Metronome ===== */
+        .metro-panel {
+            position: fixed; bottom: 130px; right: 12px; z-index: 10;
+            background: rgba(255,255,255,0.88); backdrop-filter: blur(10px);
+            padding: 10px 14px; border-radius: 16px; box-shadow: 0 6px 24px rgba(232,136,184,0.18);
+            font-size: 13px; color: #b84f88; display: none; text-align: center;
+        }
+        .metro-panel.show { display: block; }
+        .metro-panel .bpm-row { display: flex; align-items: center; gap: 6px; justify-content: center; margin-bottom: 6px; }
+        .metro-panel input[type=range] { width: 90px; accent-color: #e888b8; }
+        .metro-beat {
+            width: 56px; height: 56px; border-radius: 50%; margin: 4px auto;
+            background: linear-gradient(135deg,#e888b8,#d66f9f); color:#fff;
+            display: grid; place-items: center; font-size: 22px; cursor: pointer; user-select: none;
+            box-shadow: 0 4px 12px rgba(214,111,159,0.3);
+        }
+        .metro-beat.hit { transform: scale(0.92); }
+        .rec-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #ff4444; margin-right: 4px; }
+        .rec-dot.on { animation: blink 1s infinite; }
+        @keyframes blink { 50% { opacity: 0.2; } }
     </style>
 </head>
 <body>
@@ -156,6 +200,10 @@
             <button id="cakeBtn" class="alt" disabled>🎂 点蜡烛</button>
             <button id="muteBtn">Mute</button>
             <button id="testBtn" style="background:linear-gradient(135deg,#7ec8ff,#5a9bff)">🔍 测试识别</button>
+            <button id="musicBtn" style="background:linear-gradient(135deg,#9b8cff,#7a6bff)">🎵 音乐</button>
+            <button id="recBtn" style="background:linear-gradient(135deg,#ff7a7a,#e85555)">⏺ 录屏</button>
+            <button id="fxToggleBtn" style="background:linear-gradient(135deg,#6fd6a0,#4fc080)">✨ 特效开关</button>
+            <button id="metroBtn" style="background:linear-gradient(135deg,#ffd36b,#ffb347)">🥁 节拍器</button>
         </div>
         <div class="status" id="status">Waiting…</div>
         <div class="status" id="debug" style="color:#888;font-size:12px"></div>
@@ -180,6 +228,33 @@
 
     <div class="guide-panel">
         <div class="guide-item">🤚 捏合指尖触发 · 右手捏合说生日快乐 · 挥手吹蜡烛放烟花</div>
+    </div>
+
+    <!-- Music bar -->
+    <div class="music-bar" id="musicBar">
+        <button id="importMusicBtn">📂 导入</button>
+        <button id="playMusicBtn" disabled>▶ 播放</button>
+        <span class="m-title" id="mTitle">未选音乐</span>
+        <input type="range" id="mSeek" min="0" value="0">
+    </div>
+    <input type="file" id="musicFile" accept="audio/*" hidden>
+
+    <!-- Effect toggles -->
+    <div class="fx-toggles" id="fxToggles">
+        <h4>✨ 特效开关</h4>
+        <label><input type="checkbox" id="fx-love" checked> 💖 I love you（左手食指）</label>
+        <label><input type="checkbox" id="fx-verymuch" checked> 🌟 very much（左手无名指）</label>
+        <label><input type="checkbox" id="fx-kiss" checked> 💋 Kiss（左手小指）</label>
+        <label><input type="checkbox" id="fx-bday" checked> 🎂 Happy birthday（右手食/中指）</label>
+        <label><input type="checkbox" id="fx-bloom" checked> 🌸 Bloom（右手小指）</label>
+        <label><input type="checkbox" id="fx-firework" checked> 🎆 烟花（吹蜡烛后）</label>
+        <label><input type="checkbox" id="fx-blow" checked> 🕯️ 吹蜡烛</label>
+    </div>
+
+    <!-- Metronome -->
+    <div class="metro-panel" id="metroPanel">
+        <div class="bpm-row">BPM <input type="range" id="bpmSlider" min="40" max="200" value="120"> <span id="bpmVal">120</span></div>
+        <div class="metro-beat" id="metroBeat">👆 点我打拍</div>
     </div>
 
     <div id="bigText" class="big-text" style="display:none"></div>
@@ -230,6 +305,14 @@
         let waveCount = 0;
         let lastWaveTime = 0;
 
+        // ===== Music state =====
+        let audioEl = new Audio();
+        let musicLoaded = false;
+        // ===== Recorder state =====
+        let mediaRecorder = null, recChunks = [], recOn = false;
+        // ===== Effect switches =====
+        const fxOn = { love:true, verymuch:true, kiss:true, bday:true, bloom:true, firework:true, blow:true };
+
         const video = document.getElementById("video");
         const canvas = document.getElementById("canvas");
         const ctx = canvas.getContext("2d");
@@ -240,6 +323,10 @@
         const cakeBtn = document.getElementById("cakeBtn");
         const muteBtn = document.getElementById("muteBtn");
         const testBtn = document.getElementById("testBtn");
+        const musicBtn = document.getElementById("musicBtn");
+        const recBtn = document.getElementById("recBtn");
+        const fxToggleBtn = document.getElementById("fxToggleBtn");
+        const metroBtn = document.getElementById("metroBtn");
         const bigTextEl = document.getElementById("bigText");
         const statusEl = document.getElementById("status");
         const debugEl = document.getElementById("debug");
@@ -467,16 +554,19 @@
             if (handed === "left") {
                 if (tipIdx === 0) {
                     // index 食指 = I love you
+                    if (!fxOn.love) return;
                     phrase = `I love you, ${name} 💖`;
                     emoji = "💖";
                     soundFn = playSpark;
                 } else if (tipIdx === 2) {
                     // ring 无名指 = very much
+                    if (!fxOn.verymuch) return;
                     phrase = `very much, ${name} 🌟`;
                     emoji = "🌟";
                     soundFn = playSpark;
                 } else if (tipIdx === 3) {
                     // pinky 小指 = kiss
+                    if (!fxOn.kiss) return;
                     phrase = "";
                     emoji = "💋";
                     soundFn = playKiss;
@@ -484,11 +574,13 @@
             } else {
                 if (tipIdx === 0 || tipIdx === 1) {
                     // index / middle
+                    if (!fxOn.bday) return;
                     phrase = `Happy birthday to you, ${name}! 🎂`;
                     emoji = "🎂";
                     soundFn = playSpark;
                 } else if (tipIdx === 3) {
                     // pinky = bloom
+                    if (!fxOn.bloom) return;
                     phrase = "";
                     emoji = "🌸";
                     soundFn = playBloom;
@@ -520,6 +612,7 @@
         }
         function blowOut() {
             if (!candlesLit) return;
+            if (!fxOn.blow) return;
             candlesLit = false;
             playBlow();
             candlesEl.querySelectorAll(".flame").forEach(f => f.classList.add("out"));
@@ -527,7 +620,7 @@
             speak("Make a wish!");
             setTimeout(() => {
                 cakeHint.innerText = "🎆 Fireworks!";
-                startFireworks(7);
+                if (fxOn.firework) startFireworks(7);
                 showBig("🎉 Happy Birthday! 🎉", 3000);
                 speak("Happy birthday to you!");
             }, 1200);
@@ -742,6 +835,113 @@
             speak("Make a wish and blow out the candles!");
         }
         function closeCake() { cakeOpen = false; cakeScene.classList.remove("show"); }
+
+        // ===== Music: import local file, play/pause, seek =====
+        const musicFile = document.getElementById("musicFile");
+        const importMusicBtn = document.getElementById("importMusicBtn");
+        const playMusicBtn = document.getElementById("playMusicBtn");
+        const mTitle = document.getElementById("mTitle");
+        const mSeek = document.getElementById("mSeek");
+        importMusicBtn.addEventListener("click", () => musicFile.click());
+        musicFile.addEventListener("change", () => {
+            const f = musicFile.files[0];
+            if (!f) return;
+            audioEl.src = URL.createObjectURL(f);
+            musicLoaded = true;
+            mTitle.textContent = f.name;
+            playMusicBtn.disabled = false;
+            playMusicBtn.textContent = "▶ 播放";
+        });
+        audioEl.addEventListener("timeupdate", () => {
+            if (audioEl.duration) mSeek.value = (audioEl.currentTime / audioEl.duration) * 100;
+        });
+        audioEl.addEventListener("ended", () => { playMusicBtn.textContent = "▶ 播放"; });
+        playMusicBtn.addEventListener("click", () => {
+            if (!musicLoaded) return;
+            if (audioEl.paused) { audioEl.play(); playMusicBtn.textContent = "⏸ 暂停"; }
+            else { audioEl.pause(); playMusicBtn.textContent = "▶ 播放"; }
+        });
+        mSeek.addEventListener("input", () => {
+            if (audioEl.duration) audioEl.currentTime = (mSeek.value / 100) * audioEl.duration;
+        });
+
+        // ===== Effect switches panel =====
+        const fxToggles = document.getElementById("fxToggles");
+        fxToggleBtn.addEventListener("click", () => fxToggles.classList.toggle("show"));
+        [["fx-love","love"],["fx-verymuch","verymuch"],["fx-kiss","kiss"],["fx-bday","bday"],
+         ["fx-bloom","bloom"],["fx-firework","firework"],["fx-blow","blow"]].forEach(([id,key]) => {
+            document.getElementById(id).addEventListener("change", e => { fxOn[key] = e.target.checked; });
+        });
+
+        // ===== Metronome: tap to beat, adjustable BPM =====
+        const metroPanel = document.getElementById("metroPanel");
+        const metroBeat = document.getElementById("metroBeat");
+        const bpmSlider = document.getElementById("bpmSlider");
+        const bpmVal = document.getElementById("bpmVal");
+        metroBtn.addEventListener("click", () => metroPanel.classList.toggle("show"));
+        bpmSlider.addEventListener("input", () => bpmVal.textContent = bpmSlider.value);
+        function clickTick(high) {
+            if (!audioCtx) initAudio();
+            if (!audioCtx) return;
+            resumeAudio();
+            const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+            o.type = "square"; o.frequency.value = high ? 1200 : 800;
+            g.gain.setValueAtTime(0.15, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
+            o.connect(g); g.connect(audioCtx.destination);
+            o.start(); o.stop(audioCtx.currentTime + 0.08);
+        }
+        let beatCount = 0;
+        metroBeat.addEventListener("click", () => {
+            beatCount++;
+            clickTick(beatCount % 4 === 1); // downbeat higher
+            metroBeat.classList.add("hit");
+            setTimeout(() => metroBeat.classList.remove("hit"), 120);
+        });
+
+        // ===== Screen recorder: camera + fx canvas composited =====
+        const recBtnEl = recBtn;
+        function startRecording() {
+            const stream = video.srcObject;
+            if (!stream) { setStatus("先点 Start Camera 再录屏"); return; }
+            try {
+                // Composite video + skeleton canvas + fx canvas onto a capture canvas
+                const comp = document.createElement("canvas");
+                comp.width = video.videoWidth || window.innerWidth;
+                comp.height = video.videoHeight || window.innerHeight;
+                const cctx = comp.getContext("2d");
+                const compStream = comp.captureStream(30);
+                (function drawLoop() {
+                    if (!recOn) return;
+                    cctx.drawImage(video, 0, 0, comp.width, comp.height);
+                    cctx.save();
+                    cctx.translate(comp.width, 0); cctx.scale(-1, 1); // mirror like display
+                    cctx.drawImage(canvas, 0, 0, comp.width, comp.height);
+                    cctx.restore();
+                    cctx.drawImage(fx, 0, 0, comp.width, comp.height);
+                    requestAnimationFrame(drawLoop);
+                })();
+                mediaRecorder = new MediaRecorder(compStream, { mimeType: "video/webm;codecs=vp9" });
+                recChunks = [];
+                mediaRecorder.ondataavailable = e => { if (e.data.size) recChunks.push(e.data); };
+                mediaRecorder.onstop = () => {
+                    const blob = new Blob(recChunks, { type: "video/webm" });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url; a.download = "gesture-birthday.webm"; a.click();
+                    setTimeout(() => URL.revokeObjectURL(url), 5000);
+                };
+                mediaRecorder.start();
+                recOn = true;
+                recBtnEl.innerHTML = '<span class="rec-dot on"></span>停止录制';
+            } catch (err) { console.error(err); setStatus("录屏失败: " + err.message); }
+        }
+        function stopRecording() {
+            if (mediaRecorder && recOn) { mediaRecorder.stop(); recOn = false; }
+            recOn = false;
+            recBtnEl.innerHTML = '⏺ 录屏';
+        }
+        recBtnEl.addEventListener("click", () => { if (recOn) stopRecording(); else startRecording(); });
 
         function bindTap(el, fn) {
             let fired = false;
