@@ -677,7 +677,7 @@
             const n = (res.landmarks && res.landmarks.length) || 0;
             // visible debug: how many hands are detected right now
             if (debugEl) debugEl.innerText = "Hands: " + n;
-            if (topStatus) topStatus.innerText = (n > 0 ? "✅ Hands: " + n + " — move hand / pinch" : "🔍 Scanning… (no hand yet)");
+            if (topStatus) topStatus.innerText = (n > 0 ? "✅ Hands: " + n + " — move hand / pinch" : "🔍 Scanning… 视频" + (video.videoWidth||0) + "x" + (video.videoHeight||0) + "，把手放镜头前30cm正对");
             if (!res.landmarks || res.landmarks.length === 0) return;
             for (let h = 0; h < res.landmarks.length; h++) {
                 const lm = res.landmarks[h];
@@ -749,7 +749,8 @@
                         handLandmarker = await withTimeout(HandLandmarker.createFromOptions(resolver, {
                             baseOptions: { modelAssetPath, delegate },
                             runningMode: "VIDEO", numHands: 2,
-                            minHandDetectionConfidence: 0.2, minHandPresenceConfidence: 0.2, minTrackingConfidence: 0.2
+                            // 放宽检测阈值：手机上手离镜头近、角度斜，0.2 太严容易一直判不到
+        minHandDetectionConfidence: 0.1, minHandPresenceConfidence: 0.1, minTrackingConfidence: 0.1
                         }), 40000, "model");
                         setStatus("✅ Ready (" + delegate + ") — put hand in view, pinch thumb+finger.");
                         return;
@@ -816,11 +817,20 @@
 
         async function loop() {
             if (!running) return;
-            if (video.readyState >= 2 && handLandmarker) {
-                try {
-                    handLandmarker.detectForVideo(video, performance.now(), onResults);
-                } catch (e) {
-                    console.warn("detectForVideo error:", e);
+            if (video.readyState >= 2) {
+                // 实时诊断：视频是否有画面、模型是否就绪，直接显示在顶部，方便定位
+                const vw = video.videoWidth || 0, vh = video.videoHeight || 0;
+                if (!handLandmarker) {
+                    if (topStatus) topStatus.innerText = "⏳ 模型未就绪（" + (vw ? "视频" + vw + "x" + vh : "无视频") + "）";
+                } else if (vw === 0) {
+                    if (topStatus) topStatus.innerText = "⏳ 视频还没出画面，请允许摄像头";
+                } else {
+                    try {
+                        handLandmarker.detectForVideo(video, performance.now(), onResults);
+                    } catch (e) {
+                        console.warn("detectForVideo error:", e);
+                        if (topStatus) topStatus.innerText = "❌ 检测报错: " + e.message;
+                    }
                 }
             }
             requestAnimationFrame(loop);
