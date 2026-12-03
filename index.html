@@ -30,14 +30,19 @@
             position: fixed; inset: 0; z-index: 7; pointer-events: none;
         }
         .ui-wrap {
-            position: fixed; top: 16px; left: 16px; right: 16px; z-index: 10;
+            position: fixed; top: 16px; left: 16px; z-index: 10;
             color: #b84f88;
-            background: rgba(255,255,255,0.88);
+            background: rgba(255,255,255,0.82);
             backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-            padding: 16px 18px; border-radius: 20px;
+            padding: 12px 16px; border-radius: 18px;
             box-shadow: 0 8px 30px rgba(232,136,184,0.2);
-            max-width: 440px;
+            max-width: 360px; width: calc(100vw - 32px);
         }
+        .ui-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; }
+        .ui-head h1 { font-size: 17px; margin: 0; }
+        .ui-toggle { font-size: 15px; color: #d66f9f; background: #ffe3ef; border-radius: 10px; padding: 2px 10px; user-select: none; }
+        .ui-body { margin-top: 12px; }
+        .ui-wrap.collapsed .ui-body { display: none; }
         h1 { font-size: 20px; margin-bottom: 12px; }
         .input-row { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; }
         label { font-size: 15px; white-space: nowrap; }
@@ -108,8 +113,12 @@
     <canvas id="canvas"></canvas>
     <canvas id="fx"></canvas>
 
-    <div class="ui-wrap">
-        <h1>💌 Gesture Love & Birthday</h1>
+    <div class="ui-wrap" id="uiWrap">
+        <div class="ui-head" id="uiHead">
+            <h1>💌 Gesture Love & Birthday</h1>
+            <span class="ui-toggle" id="uiToggle">收起 ▲</span>
+        </div>
+        <div class="ui-body">
         <div class="input-row">
             <label>Name:</label>
             <input id="nameIn" value="you" placeholder="Enter their name">
@@ -121,6 +130,7 @@
         </div>
         <div class="tip">Pinch fingertips to trigger. Left index = I love you · Left ring = very much · Left pinky = Kiss · Right index/middle = Happy birthday · Right pinky = Bloom.</div>
         <div class="status" id="status">Waiting…</div>
+        </div>
     </div>
 
     <div class="guide-panel">
@@ -186,6 +196,16 @@
         const cakeScene = document.getElementById("cakeScene");
         const cakeHint = document.getElementById("cakeHint");
         const candlesEl = document.getElementById("candles");
+
+        // Collapsible control panel (stays out of the way of the hand)
+        const uiWrap = document.getElementById("uiWrap");
+        const uiHead = document.getElementById("uiHead");
+        const uiToggle = document.getElementById("uiToggle");
+        uiHead.addEventListener("click", () => {
+            uiWrap.classList.toggle("collapsed");
+            uiToggle.innerText = uiWrap.classList.contains("collapsed") ? "展开 ▼" : "收起 ▲";
+        });
+        uiWrap.classList.add("collapsed");
 
         function setStatus(msg) { statusEl.innerText = msg; }
 
@@ -509,20 +529,26 @@
                 FilesetResolver = mod.FilesetResolver;
             }
             const resolver = await FilesetResolver.forVisionTasks(CDN + "/wasm");
-            const makeOptions = (delegate) => ({
-                baseOptions: { modelAssetPath: "./hand_landmarker.task", delegate },
-                runningMode: "VIDEO", numHands: 2,
-                minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5
-            });
+            // Try local file first, fall back to official CDN if the file is missing/misnamed
+            const modelPaths = [
+                "./hand_landmarker.task",
+                "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
+            ];
             let lastErr = null;
-            for (const delegate of ["GPU", "CPU"]) {
-                try {
-                    handLandmarker = await HandLandmarker.createFromOptions(resolver, makeOptions(delegate));
-                    setStatus("Model ready ✅ (" + delegate + ") Pinch fingertips to trigger.");
-                    return;
-                } catch (err) {
-                    lastErr = err;
-                    console.warn("Delegate " + delegate + " failed:", err);
+            for (const modelAssetPath of modelPaths) {
+                for (const delegate of ["GPU", "CPU"]) {
+                    try {
+                        handLandmarker = await HandLandmarker.createFromOptions(resolver, {
+                            baseOptions: { modelAssetPath, delegate },
+                            runningMode: "VIDEO", numHands: 2,
+                            minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5
+                        });
+                        setStatus("Model ready ✅ (" + delegate + ") Pinch fingertips to trigger.");
+                        return;
+                    } catch (err) {
+                        lastErr = err;
+                        console.warn("Model " + modelAssetPath + " / " + delegate + " failed:", err);
+                    }
                 }
             }
             throw lastErr || new Error("Model could not be initialized");
