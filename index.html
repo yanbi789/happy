@@ -3,6 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <title>💌 Gesture Love & Birthday</title>
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -152,6 +155,7 @@
             <button id="startBtn">Start Camera</button>
             <button id="cakeBtn" class="alt" disabled>🎂 点蜡烛</button>
             <button id="muteBtn">Mute</button>
+            <button id="testBtn" style="background:linear-gradient(135deg,#7ec8ff,#5a9bff)">🔍 测试识别</button>
         </div>
         <div class="status" id="status">Waiting…</div>
         <div class="status" id="debug" style="color:#888;font-size:12px"></div>
@@ -235,6 +239,7 @@
         const startBtn = document.getElementById("startBtn");
         const cakeBtn = document.getElementById("cakeBtn");
         const muteBtn = document.getElementById("muteBtn");
+        const testBtn = document.getElementById("testBtn");
         const bigTextEl = document.getElementById("bigText");
         const statusEl = document.getElementById("status");
         const debugEl = document.getElementById("debug");
@@ -749,6 +754,20 @@
         bindTap(cakeBtn, openCake);
         bindTap(document.getElementById("cakeClose"), closeCake);
         bindTap(muteBtn, () => { muted = !muted; muteBtn.innerText = muted ? "Unmute" : "Mute"; });
+
+        // Diagnostic button: force re-init model and show every step on the top bar
+        bindTap(testBtn, async () => {
+            setStatus("🔍 测试中：重新加载模型…");
+            handLandmarker = null;
+            HandLandmarker = null; FilesetResolver = null;
+            try {
+                await initMP();
+                setStatus("✅ 模型就绪！请把手放在镜头前 30cm 内、正对镜头");
+            } catch (err) {
+                console.error("test init failed", err);
+                setStatus("❌ 模型加载失败: " + (err && err.message ? err.message : err));
+            }
+        });
 
         if (window.speechSynthesis) speechSynthesis.getVoices();
     </script>
