@@ -36,18 +36,18 @@
             backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
             padding: 12px 16px; border-radius: 18px;
             box-shadow: 0 8px 30px rgba(232,136,184,0.2);
-            max-width: 360px; width: calc(100vw - 32px);
+            max-width: 200px; width: auto;
         }
         /* collapsed: show only the thin header bar, body hidden */
-        .ui-wrap.collapsed { width: auto; max-width: 240px; }
+        .ui-wrap.collapsed { width: auto; max-width: 200px; }
         .ui-wrap.collapsed .ui-body { display: none; }
         .ui-wrap.collapsed { padding: 8px 14px; }
         .ui-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; }
-        .ui-head h1 { font-size: 17px; margin: 0; }
-        .ui-toggle { font-size: 15px; color: #d66f9f; background: #ffe3ef; border-radius: 10px; padding: 2px 10px; user-select: none; }
+        .ui-head h1 { font-size: 15px; margin: 0; }
+        .ui-toggle { font-size: 13px; color: #d66f9f; background: #ffe3ef; border-radius: 10px; padding: 2px 10px; user-select: none; }
         .ui-body { margin-top: 12px; }
         .input-row { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; }
-        label { font-size: 15px; white-space: nowrap; }
+        label { font-size: 14px; white-space: nowrap; }
         input {
             flex: 1; padding: 9px 12px;
             border: 1px solid #e8a8c8; border-radius: 12px; background: #fff;
@@ -67,6 +67,19 @@
         button:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
         .tip { font-size: 13px; color: #c76a9b; line-height: 1.7; }
         .status { font-size: 13px; color: #d66f9f; margin-top: 8px; min-height: 18px; word-break: break-word; }
+        /* side hint panels: left = love message, right = birthday wish */
+        .side-panel {
+            position: fixed; top: 50%; transform: translateY(-50%); z-index: 10;
+            background: rgba(255,255,255,0.85); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            padding: 12px 14px; border-radius: 16px;
+            box-shadow: 0 6px 24px rgba(232,136,184,0.18);
+            font-size: 12px; color: #b84f88; line-height: 1.9; max-width: 34vw;
+        }
+        .side-panel.left { left: 12px; }
+        .side-panel.right { right: 12px; }
+        .side-panel h3 { font-size: 13px; margin-bottom: 6px; color: #d66f9f; }
+        .side-panel .row { display: flex; justify-content: space-between; gap: 8px; }
+        .side-panel .row b { color: #ff5f9e; }
         .big-text {
             position: fixed; inset: 0; display: grid; place-items: center;
             font-size: clamp(1.8rem, 11vw, 5rem); font-weight: 700;
@@ -77,11 +90,11 @@
         @keyframes popIn { 0% { transform: scale(0.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
         .particle { position: fixed; font-size: 24px; pointer-events: none; z-index: 6; will-change: transform, opacity; }
         .guide-panel {
-            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
             background: rgba(255,255,255,0.88); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-            padding: 12px 18px; border-radius: 20px;
-            display: flex; flex-wrap: wrap; gap: 12px; justify-content: center;
-            z-index: 10; font-size: 13px; color: #b84f88;
+            padding: 10px 16px; border-radius: 20px;
+            display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+            z-index: 10; font-size: 12px; color: #b84f88;
             box-shadow: 0 6px 24px rgba(232,136,184,0.18); max-width: 92vw;
         }
         .guide-item { display: flex; align-items: center; gap: 6px; }
@@ -117,7 +130,7 @@
 
     <div class="ui-wrap" id="uiWrap">
         <div class="ui-head" id="uiHead">
-            <h1>💌 Gesture Love & Birthday</h1>
+            <h1>✨ Make a Wish</h1>
             <span class="ui-toggle" id="uiToggle">收起 ▲</span>
         </div>
         <div class="ui-body">
@@ -127,22 +140,32 @@
         </div>
         <div class="btn-group">
             <button id="startBtn">Start Camera</button>
-            <button id="cakeBtn" class="alt" disabled>🎂 Birthday Cake</button>
+            <button id="cakeBtn" class="alt" disabled>🎂 点蜡烛</button>
             <button id="muteBtn">Mute</button>
         </div>
-        <div class="tip">Pinch fingertips to trigger. Left index = I love you · Left ring = very much · Left pinky = Kiss · Right index/middle = Happy birthday · Right pinky = Bloom.</div>
         <div class="status" id="status">Waiting…</div>
         <div class="status" id="debug" style="color:#888;font-size:12px"></div>
         </div>
     </div>
 
+    <div class="side-panel left">
+        <h3>💗 Love Message</h3>
+        <div class="row"><span>拇指+食指</span><b>I</b></div>
+        <div class="row"><span>拇指+中指</span><b>love</b></div>
+        <div class="row"><span>拇指+无名指</span><b>you</b></div>
+        <div class="row"><span>拇指+小指</span><b>so much</b></div>
+    </div>
+
+    <div class="side-panel right">
+        <h3>🎂 Birthday Wish</h3>
+        <div class="row"><span>拇指+食指</span><b>Happy</b></div>
+        <div class="row"><span>拇指+中指</span><b>Birthday</b></div>
+        <div class="row"><span>拇指+无名指</span><b>to</b></div>
+        <div class="row"><span>拇指+小指</span><b>you</b></div>
+    </div>
+
     <div class="guide-panel">
-        <div class="guide-item">🤚 Left index: I love you 💖</div>
-        <div class="guide-item">🤚 Left ring: very much 🌟</div>
-        <div class="guide-item">👆 Left pinky: Kiss 💋</div>
-        <div class="guide-item">🤚 Right index/middle: Happy birthday to you 🎂</div>
-        <div class="guide-item">👆 Right pinky: Bloom 🌸</div>
-        <div class="guide-item">🎂 Tap cake button → wave hand to blow candles → fireworks!</div>
+        <div class="guide-item">🤚 捏合指尖触发 · 右手捏合说生日快乐 · 挥手吹蜡烛放烟花</div>
     </div>
 
     <div id="bigText" class="big-text" style="display:none"></div>
@@ -164,10 +187,17 @@
     </div>
 
     <script type="module">
-        const CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+        // Multiple CDN mirrors for the engine/wasm so a blocked mirror falls back automatically
+        const CDN_LIST = [
+            "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14",
+            "https://unpkg.com/@mediapipe/tasks-vision@0.10.14",
+            "https://cdn.bstatic.com/static/mediapipe/tasks-vision/0.10.14",
+            "https://cdn.staticfile.net/@mediapipe/tasks-vision/0.10.14"
+        ];
         let HandLandmarker = null, FilesetResolver = null;
+        let CDN = CDN_LIST[0];
 
-        const sensitivity = 0.75;   // normalized pinch ratio (tip-to-thumb / wrist-to-thumb-base); higher = easier pinch
+        const sensitivity = 0.9;   // normalized pinch ratio (tip-to-thumb / wrist-to-thumb-base); higher = easier pinch
         const cooldown = 350;
         let lastTrigger = 0;
         let audioCtx = null;
@@ -210,6 +240,7 @@
             uiToggle.innerText = uiWrap.classList.contains("collapsed") ? "展开 ▼" : "收起 ▲";
         });
         // Start collapsed so the panel never covers the hand on first load
+        // (controls still reachable: tap the "✨ Make a Wish" bar to expand)
         uiWrap.classList.add("collapsed");
 
         function setStatus(msg) { statusEl.innerText = msg; }
@@ -542,26 +573,45 @@
                 });
             }
             if (!HandLandmarker) {
-                setStatus("Loading hand engine…");
-                const mod = await withTimeout(import(CDN + "/vision_bundle.mjs"), 15000, "engine");
-                HandLandmarker = mod.HandLandmarker;
-                FilesetResolver = mod.FilesetResolver;
+                let engineErr = null;
+                for (const cdn of CDN_LIST) {
+                    try {
+                        setStatus("Loading hand engine… (" + cdn.split("//")[1].slice(0,18) + ")");
+                        const mod = await withTimeout(import(cdn + "/vision_bundle.mjs"), 15000, "engine");
+                        HandLandmarker = mod.HandLandmarker;
+                        FilesetResolver = mod.FilesetResolver;
+                        CDN = cdn;
+                        engineErr = null;
+                        break;
+                    } catch (e) { engineErr = e; console.warn("engine cdn failed", cdn, e); }
+                }
+                if (engineErr) throw engineErr;
             }
-            const resolver = await withTimeout(FilesetResolver.forVisionTasks(CDN + "/wasm"), 15000, "wasm");
+            let resolver = null, resolverErr = null;
+            for (const cdn of CDN_LIST) {
+                try {
+                    setStatus("Loading hand wasm…");
+                    resolver = await withTimeout(FilesetResolver.forVisionTasks(cdn + "/wasm"), 15000, "wasm");
+                    resolverErr = null;
+                    break;
+                } catch (e) { resolverErr = e; console.warn("wasm cdn failed", cdn, e); }
+            }
+            if (resolverErr || !resolver) throw resolverErr || new Error("wasm load failed");
             // Try official CDN model first (reliable), then local file as backup
             const modelPaths = [
                 "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+                "https://cdn.jsdelivr.net/npm/@mediapipe/hand_landmarker@0.10.14/hand_landmarker.task",
                 "./hand_landmarker.task"
             ];
             let lastErr = null;
             for (const modelAssetPath of modelPaths) {
-                for (const delegate of ["GPU", "CPU"]) {
+                for (const delegate of ["CPU", "GPU"]) {
                     try {
                         setStatus("Loading model (" + delegate + ")…");
                         handLandmarker = await withTimeout(HandLandmarker.createFromOptions(resolver, {
                             baseOptions: { modelAssetPath, delegate },
                             runningMode: "VIDEO", numHands: 2,
-                            minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5
+                            minHandDetectionConfidence: 0.3, minHandPresenceConfidence: 0.3, minTrackingConfidence: 0.3
                         }), 25000, "model");
                         setStatus("Model ready ✅ (" + delegate + ") Pinch fingertips to trigger.");
                         return;
