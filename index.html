@@ -518,11 +518,21 @@
         }
 
         // ===== Draw hand skeleton =====
-        const CONNECTIONS = [[0,1,2,3,4],[0,5,6,7,8],[0,9,10,11,12],[0,13,14,15,16],[0,17,18,19,20]];
+        // MediaPipe 21 landmarks: 0 wrist; thumb 1-4; index 5-8; middle 9-12; ring 13-16; pinky 17-20
+        const CONNECTIONS = [
+            [0,1,2,3,4],          // thumb
+            [0,5,6,7,8],         // index
+            [0,9,10,11,12],      // middle
+            [0,13,14,15,16],     // ring
+            [0,17,18,19,20],     // pinky
+            [5,9,13,17],         // palm knuckle row (hand back)
+            [5,9],[9,13],[13,17] // explicit palm cross-links
+        ];
         function drawHand(landmarks) {
-            // light cyan-white thin skeleton, matching the reference look
-            ctx.strokeStyle = "rgba(180,235,235,0.9)"; ctx.lineWidth = 1.6;
+            // bright cyan-white skeleton, clearly visible on phone camera
             ctx.lineJoin = "round"; ctx.lineCap = "round";
+            // glow pass
+            ctx.strokeStyle = "rgba(150,235,235,0.35)"; ctx.lineWidth = 5;
             for (const seg of CONNECTIONS) {
                 ctx.beginPath();
                 for (const i of seg) {
@@ -532,10 +542,24 @@
                 }
                 ctx.stroke();
             }
-            ctx.fillStyle = "rgba(220,250,250,0.95)";
+            // crisp core line
+            ctx.strokeStyle = "rgba(225,255,255,0.95)"; ctx.lineWidth = 2.2;
+            for (const seg of CONNECTIONS) {
+                ctx.beginPath();
+                for (const i of seg) {
+                    const p = landmarks[i];
+                    const sx = (1 - p.x) * canvas.width, sy = p.y * canvas.height;
+                    if (i === seg[0]) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+                }
+                ctx.stroke();
+            }
+            // joint nodes
             for (const p of landmarks) {
                 const sx = (1 - p.x) * canvas.width, sy = p.y * canvas.height;
-                ctx.beginPath(); ctx.arc(sx, sy, 2.5, 0, Math.PI*2); ctx.fill();
+                ctx.beginPath(); ctx.arc(sx, sy, 4.5, 0, Math.PI*2);
+                ctx.fillStyle = "rgba(255,255,255,0.95)"; ctx.fill();
+                ctx.beginPath(); ctx.arc(sx, sy, 2.2, 0, Math.PI*2);
+                ctx.fillStyle = "rgba(120,220,220,1)"; ctx.fill();
             }
         }
 
