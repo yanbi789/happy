@@ -134,6 +134,23 @@
         .cake-hint { color: #cfe3ff; font-size: 14px; margin-top: 26px; text-align: center; padding: 0 24px; }
         .cake-close { position: absolute; top: 18px; right: 18px; background: rgba(255,255,255,0.15); }
 
+        /* ===== Birthday song + mic blow meter ===== */
+        .mic-meter { width: 180px; height: 6px; border-radius: 99px; background: rgba(255,255,255,0.15); overflow: hidden; margin-top: 14px; display: none; }
+        .mic-fill { height: 100%; width: 0%; background: linear-gradient(90deg,#ffd166,#ff6b6b); transition: width 0.08s linear; }
+        .song-btn { background: linear-gradient(135deg,#ffd166,#ff9f43); color:#5a3a12; }
+
+        /* ===== Wish card popup (after blowing out) ===== */
+        .wish-card { position: fixed; inset: 0; z-index: 45; background: rgba(12,6,4,0.68); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; padding: 24px; opacity: 0; pointer-events: none; transition: opacity 0.6s ease; }
+        .wish-card.show { opacity: 1; pointer-events: auto; }
+        .card-inner { max-width: 400px; width: 100%; background: linear-gradient(160deg,#fffaf0,#f7ebd7); color:#3a2316; border-radius: 24px; padding: 34px 28px; text-align: center; box-shadow: 0 24px 60px rgba(0,0,0,0.6); transform: translateY(20px) scale(0.95); transition: transform 0.6s cubic-bezier(0.22,1,0.36,1); }
+        .wish-card.show .card-inner { transform: translateY(0) scale(1); }
+        .card-badge { display: inline-block; font-size: 12px; letter-spacing: 2px; color:#b56532; background: rgba(181,101,50,0.12); padding: 4px 12px; border-radius: 99px; margin-bottom: 14px; }
+        .card-title { font-size: 26px; font-weight: 700; margin-bottom: 12px; color:#2b180e; }
+        .card-msg { font-size: 16px; line-height: 1.75; color:#5c3a26; margin-bottom: 24px; white-space: pre-line; }
+        .card-btn { padding: 10px 26px; border-radius: 999px; border: none; background:#c86d3b; color:#fff; font-size: 15px; cursor: pointer; }
+
+        /* ===== Confetti particles on fx canvas ===== */
+
 
         /* ===== Effect toggles panel ===== */
         .fx-toggles {
@@ -174,6 +191,7 @@
             <button id="muteBtn">Mute</button>
             <button id="testBtn" style="background:linear-gradient(135deg,#7ec8ff,#5a9bff)">🔍 测试识别</button>
             <button id="testSoundBtn" style="background:linear-gradient(135deg,#ff9ecb,#ff7ab0)">🔊 测试音</button>
+            <button id="songBtn" class="song-btn">🎵 生日歌</button>
             <button id="recBtn" style="background:linear-gradient(135deg,#ff7a7a,#e85555)">⏺ 录屏</button>
             <button id="fxToggleBtn" style="background:linear-gradient(135deg,#6fd6a0,#4fc080)">✨ 特效开关</button>
         </div>
@@ -230,6 +248,17 @@
             <div class="cake-emoji">🎂</div>
         </div>
         <div class="cake-hint" id="cakeHint">Raise your hand toward the candles to blow them out…</div>
+        <div class="mic-meter" id="micMeter"><div class="mic-fill" id="micFill"></div></div>
+    </div>
+
+    <!-- 吹灭蜡烛后的祝福卡片 -->
+    <div class="wish-card" id="wishCard">
+        <div class="card-inner">
+            <div class="card-badge">HAPPY BIRTHDAY</div>
+            <div class="card-title" id="cardTitle">生日快乐！</div>
+            <div class="card-msg" id="cardMsg">愿你新的一岁，眼中有光，心中有爱，所求皆如愿，所行化坦途。</div>
+            <button class="card-btn" id="relightBtn">✨ 重新点亮蜡烛</button>
+        </div>
     </div>
 
     <script type="module">
@@ -279,7 +308,14 @@
         const muteBtn = document.getElementById("muteBtn");
         const testBtn = document.getElementById("testBtn");
         const testSoundBtn = document.getElementById("testSoundBtn");
+        const songBtn = document.getElementById("songBtn");
         const recBtn = document.getElementById("recBtn");
+        const wishCard = document.getElementById("wishCard");
+        const cardTitle = document.getElementById("cardTitle");
+        const cardMsg = document.getElementById("cardMsg");
+        const relightBtn = document.getElementById("relightBtn");
+        const micMeter = document.getElementById("micMeter");
+        const micFill = document.getElementById("micFill");
         const fxToggleBtn = document.getElementById("fxToggleBtn");
         const bigTextEl = document.getElementById("bigText");
         const statusEl = document.getElementById("status");
@@ -427,6 +463,7 @@
 
         // ===== Fireworks =====
         let fwRockets = [], fwParticles = [];
+        let confetti = [];
         function launchFirework() {
             const x = fx.width * (0.15 + Math.random() * 0.7);
             fwRockets.push({ x, y: fx.height, vy: -(6 + Math.random() * 3), targetY: fx.height * (0.15 + Math.random() * 0.35), color: `hsl(${Math.random()*360},90%,65%)` });
@@ -437,26 +474,170 @@
                 fwParticles.push({ x, y, vx: Math.cos(a)*s, vy: Math.sin(a)*s, life: 1, color });
             }
         }
+        // Single shared render loop draws both fireworks and confetti so they don't clear each other.
+        let fwLooping = false;
         function fireworkLoop() {
-            fctx.clearRect(0, 0, fx.width, fx.height);
-            for (let i = fwRockets.length - 1; i >= 0; i--) {
-                const r = fwRockets[i]; r.y += r.vy;
-                fctx.beginPath(); fctx.arc(r.x, r.y, 3, 0, Math.PI*2); fctx.fillStyle = r.color; fctx.fill();
-                if (r.y <= r.targetY) { explode(r.x, r.y, r.color); fwRockets.splice(i, 1); }
-            }
-            for (let i = fwParticles.length - 1; i >= 0; i--) {
-                const p = fwParticles[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.life -= 0.015;
-                fctx.globalAlpha = Math.max(p.life, 0);
-                fctx.beginPath(); fctx.arc(p.x, p.y, 2.5, 0, Math.PI*2); fctx.fillStyle = p.color; fctx.fill();
+            if (fwLooping) return;
+            fwLooping = true;
+            (function step() {
+                fctx.clearRect(0, 0, fx.width, fx.height);
+                for (let i = fwRockets.length - 1; i >= 0; i--) {
+                    const r = fwRockets[i]; r.y += r.vy;
+                    fctx.beginPath(); fctx.arc(r.x, r.y, 3, 0, Math.PI*2); fctx.fillStyle = r.color; fctx.fill();
+                    if (r.y <= r.targetY) { explode(r.x, r.y, r.color); fwRockets.splice(i, 1); }
+                }
+                for (let i = fwParticles.length - 1; i >= 0; i--) {
+                    const p = fwParticles[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.05; p.life -= 0.015;
+                    fctx.globalAlpha = Math.max(p.life, 0);
+                    fctx.beginPath(); fctx.arc(p.x, p.y, 2.5, 0, Math.PI*2); fctx.fillStyle = p.color; fctx.fill();
+                    fctx.globalAlpha = 1;
+                    if (p.life <= 0) fwParticles.splice(i, 1);
+                }
+                for (let i = confetti.length - 1; i >= 0; i--) {
+                    const p = confetti[i];
+                    p.x += p.vx; p.y += p.vy; p.vy += 0.28; p.vx *= 0.99;
+                    p.rot += p.vRot; p.alpha -= 0.006;
+                    if (p.alpha <= 0 || p.y > fx.height + 30) { confetti.splice(i, 1); continue; }
+                    fctx.save();
+                    fctx.translate(p.x, p.y); fctx.rotate(p.rot*Math.PI/180);
+                    fctx.globalAlpha = p.alpha; fctx.fillStyle = p.color;
+                    fctx.fillRect(-p.size/2, -p.size/2, p.size, p.size*0.6);
+                    fctx.restore();
+                }
                 fctx.globalAlpha = 1;
-                if (p.life <= 0) fwParticles.splice(i, 1);
-            }
-            requestAnimationFrame(fireworkLoop);
+                const alive = fwRockets.length || fwParticles.length || confetti.length;
+                if (alive) requestAnimationFrame(step);
+                else { fwLooping = false; fctx.clearRect(0,0,fx.width,fx.height); }
+            })();
         }
         function startFireworks(seconds = 6) {
             fireworkLoop();
             const iv = setInterval(launchFirework, 350);
             setTimeout(() => clearInterval(iv), seconds * 1000);
+        }
+
+        // ===== Birthday song (Web Audio music-box melody) =====
+        const SONG_NOTES = [
+            { f:261.63, d:0.35, t:"Happy Birthday to You ♪" },
+            { f:261.63, d:0.35, t:"Happy Birthday to You ♪" },
+            { f:293.66, d:0.7,  t:"Happy Birthday to You ♪" },
+            { f:261.63, d:0.7,  t:"Happy Birthday to You ♪" },
+            { f:349.23, d:0.7,  t:"Happy Birthday to You ♪" },
+            { f:329.63, d:1.2,  t:"祝你生日快乐 ✨" },
+            { f:261.63, d:0.35, t:"Happy Birthday to You ♪" },
+            { f:261.63, d:0.35, t:"Happy Birthday to You ♪" },
+            { f:293.66, d:0.7,  t:"Happy Birthday to You ♪" },
+            { f:261.63, d:0.7,  t:"Happy Birthday to You ♪" },
+            { f:392.00, d:0.7,  t:"Happy Birthday to You ♪" },
+            { f:349.23, d:1.2,  t:"祝你生日快乐 ✨" },
+            { f:261.63, d:0.35, t:"Happy Birthday Dear Friend ♪" },
+            { f:261.63, d:0.35, t:"Happy Birthday Dear Friend ♪" },
+            { f:523.25, d:0.7,  t:"Happy Birthday Dear Friend ♪" },
+            { f:440.00, d:0.7,  t:"Happy Birthday Dear Friend ♪" },
+            { f:349.23, d:0.7,  t:"闭上眼睛许个愿吧 🕯️" },
+            { f:329.63, d:0.7,  t:"闭上眼睛许个愿吧 🕯️" },
+            { f:293.66, d:1.2,  t:"闭上眼睛许个愿吧 🕯️" },
+            { f:466.16, d:0.35, t:"Happy Birthday to You ♪" },
+            { f:466.16, d:0.35, t:"Happy Birthday to You ♪" },
+            { f:440.00, d:0.7,  t:"Happy Birthday to You ♪" },
+            { f:349.23, d:0.7,  t:"对着蜡烛吹一口气吧 💨" },
+            { f:392.00, d:0.7,  t:"对着蜡烛吹一口气吧 💨" },
+            { f:349.23, d:1.4,  t:"对着蜡烛吹一口气吧 💨" }
+        ];
+        let songPlaying = false, songTimer = null, songIdx = 0;
+        function playSongNote(freq, dur) {
+            if (!audioCtx) initAudio();
+            if (!audioCtx) return;
+            resumeAudio();
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = "sine"; osc.frequency.value = freq;
+            g.gain.setValueAtTime(0.001, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.18, audioCtx.currentTime + 0.04);
+            g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+            osc.connect(g); g.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + dur + 0.05);
+        }
+        function startSong() {
+            if (songPlaying) return;
+            songPlaying = true; songBtn.innerText = "⏸ 暂停生日歌";
+            function nextNote() {
+                if (!songPlaying) return;
+                const note = SONG_NOTES[songIdx % SONG_NOTES.length];
+                playSongNote(note.f, note.d);
+                if (!candlesLit) showBig(note.t, 1600);
+                songIdx++;
+                songTimer = setTimeout(nextNote, note.d * 1000 + 80);
+            }
+            nextNote();
+        }
+        function stopSong() {
+            songPlaying = false; clearTimeout(songTimer);
+            songBtn.innerText = "🎵 生日歌";
+        }
+        songBtn.addEventListener("click", () => {
+            if (songPlaying) { stopSong(); setStatus("音乐已暂停"); }
+            else { startSong(); setStatus("生日歌播放中 · 挥手或吹气吹蜡烛"); }
+        });
+
+        // ===== Confetti on fx canvas (drawn in the shared fireworkLoop) =====
+        function spawnConfetti() {
+            const colors = ["#ffd166","#ff6b6b","#4ecdc4","#ffe66d","#ff9f1c","#ffffff"];
+            for (let i = 0; i < 110; i++) {
+                confetti.push({
+                    x: fx.width/2 + (Math.random()-0.5)*120,
+                    y: fx.height/2 - 40,
+                    vx: (Math.random()-0.5)*14,
+                    vy: -6 - Math.random()*10,
+                    size: 6 + Math.random()*6,
+                    color: colors[Math.floor(Math.random()*colors.length)],
+                    rot: Math.random()*360, vRot: (Math.random()-0.5)*12, alpha: 1
+                });
+            }
+            fireworkLoop();
+        }
+
+        // ===== Mic blow detection (needs mic stream from camera start) =====
+        let micAnalyser = null, micData = null, micOn = false;
+        function setupMic(stream) {
+            try {
+                if (!audioCtx) initAudio();
+                const source = audioCtx.createMediaStreamSource(stream);
+                micAnalyser = audioCtx.createAnalyser();
+                micAnalyser.fftSize = 256;
+                source.connect(micAnalyser);
+                micData = new Uint8Array(micAnalyser.frequencyBinCount);
+                micOn = true;
+                micMeter.style.display = "block";
+                (function detectBlow() {
+                    if (!micOn) return;
+                    if (micAnalyser && candlesLit) {
+                        micAnalyser.getByteFrequencyData(micData);
+                        let lowSum = 0;
+                        for (let i = 0; i < 12; i++) lowSum += micData[i];
+                        const avg = lowSum / 12;
+                        micFill.style.width = Math.min(100, Math.round((avg/180)*100)) + "%";
+                        if (avg > 135) blowOut();
+                    }
+                    requestAnimationFrame(detectBlow);
+                })();
+            } catch (e) { console.warn("mic setup failed", e); }
+        }
+
+        // ===== Wish card =====
+        function showWishCard() {
+            const nm = nameIn.value.trim() || "生日快乐！";
+            cardTitle.innerText = nm;
+            wishCard.classList.add("show");
+        }
+        relightBtn.addEventListener("click", () => {
+            wishCard.classList.remove("show");
+            relightCandles();
+        });
+        function relightCandles() {
+            candlesLit = true;
+            candlesEl.querySelectorAll(".flame").forEach(f => f.classList.remove("out"));
+            cakeHint.innerText = "Raise your hand toward the candles to blow them out…";
         }
 
         // ===== Pinch detect (normalized by wrist->thumb-base; edge trigger) =====
@@ -574,13 +755,16 @@
             playBlow();
             candlesEl.querySelectorAll(".flame").forEach(f => f.classList.add("out"));
             cakeHint.innerText = "✨ You blew out the candles! Make a wish…";
+            micFill.style.width = "0%";
             speak("Make a wish!");
+            spawnConfetti();
             setTimeout(() => {
                 cakeHint.innerText = "🎆 Fireworks!";
                 if (fxOn.firework) startFireworks(7);
                 showBig("🎉 Happy Birthday! 🎉", 3000);
                 speak("Happy birthday to you!");
             }, 1200);
+            setTimeout(showWishCard, 2200);
         }
 
         // ===== Draw hand skeleton =====
@@ -763,16 +947,18 @@
                 let stream;
                 try {
                     stream = await navigator.mediaDevices.getUserMedia({
-                        video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 1280 } }, audio: false
+                        video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 1280 } }, audio: true
                     });
                 } catch (e) {
                     stream = await navigator.mediaDevices.getUserMedia({
-                        video: { facingMode: "user" }, audio: false
+                        video: { facingMode: "user" }, audio: true
                     });
                 }
                 // Show the video picture immediately, before the model loads
                 video.srcObject = stream;
                 try { await video.play(); } catch (playErr) { console.warn("video.play() rejected:", playErr); }
+                // Mic blow detection (blow into the mic to put out candles); optional, fails silently
+                setupMic(stream);
 
                 cameraStarted = true;
                 running = true;
@@ -832,9 +1018,11 @@
         function openCake() {
             cakeOpen = true; candlesLit = true; waveCount = 0; lastWaveX = null;
             candlesEl.querySelectorAll(".flame").forEach(f => f.classList.remove("out"));
+            wishCard.classList.remove("show");
             cakeHint.innerText = "Raise your hand toward the candles to blow them out…";
             cakeScene.classList.add("show");
             speak("Make a wish and blow out the candles!");
+            if (!songPlaying) startSong();
         }
         function closeCake() { cakeOpen = false; cakeScene.classList.remove("show"); }
 
