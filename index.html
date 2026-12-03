@@ -250,6 +250,7 @@
         let audioCtx = null;
         let muted = false;
         let handLandmarker = null;
+        let modelDelegate = "";
         let running = false;
         let cameraStarted = false;
         // per-hand pinch edge state: was each finger pinched last frame?
@@ -648,7 +649,10 @@
             const n = (res.landmarks && res.landmarks.length) || 0;
             // visible debug: how many hands are detected right now
             if (debugEl) debugEl.innerText = "Hands: " + n;
-            if (topStatus) topStatus.innerText = (n > 0 ? "✅ Hands: " + n + " — move hand / pinch" : "🔍 Scanning… 视频" + (video.videoWidth||0) + "x" + (video.videoHeight||0) + "，把手放镜头前30cm正对");
+            const vw = video.videoWidth || 0, vh = video.videoHeight || 0;
+            if (topStatus) topStatus.innerText = (n > 0
+                ? "✅ Hands: " + n + " (" + modelDelegate + ") — move hand / pinch"
+                : "🔍 Scanning… [" + modelDelegate + "] 视频" + vw + "x" + vh + "，手放镜头前30cm正对");
             if (!res.landmarks || res.landmarks.length === 0) return;
             for (let h = 0; h < res.landmarks.length; h++) {
                 const lm = res.landmarks[h];
@@ -713,6 +717,8 @@
                 "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
             ];
             let lastErr = null;
+            // Phones often fail GPU/WebGL silently and still "start" the graph but never
+            // detect; force CPU for reliability. Only fall back to GPU if CPU truly unavailable.
             for (const modelAssetPath of modelPaths) {
                 for (const delegate of ["CPU", "GPU"]) {
                     try {
@@ -723,6 +729,7 @@
                             // 放宽检测阈值：手机上手离镜头近、角度斜，0.2 太严容易一直判不到
         minHandDetectionConfidence: 0.1, minHandPresenceConfidence: 0.1, minTrackingConfidence: 0.1
                         }), 40000, "model");
+                        modelDelegate = delegate;
                         setStatus("✅ Ready (" + delegate + ") — put hand in view, pinch thumb+finger.");
                         return;
                     } catch (err) {
@@ -774,9 +781,10 @@
                 setStatus("Camera on ✅ Loading hand model…");
                 loop();
 
-                // Load the hand model in the background; failure must not hide the video
+                // Load the hand model in the background; failure must not hide the video.
+                // Do NOT overwrite the top status here: onResults writes the live hand count.
                 initMP().then(() => {
-                    setStatus("Ready! Put hand in view, pinch thumb+finger to trigger.");
+                    setStatus("✅ 模型已就绪 (" + modelDelegate + ")，把手放镜头前");
                 }).catch(err => {
                     console.error(err);
                     setStatus("Model failed: " + err.message + " — reload page and allow network.");
@@ -797,10 +805,10 @@
             }
         }
 
+        let lastDetectTs = 0;
         async function loop() {
             if (!running) return;
             if (video.readyState >= 2) {
-                // 实时诊断：视频是否有画面、模型是否就绪，直接显示在顶部，方便定位
                 const vw = video.videoWidth || 0, vh = video.videoHeight || 0;
                 if (!handLandmarker) {
                     if (topStatus) topStatus.innerText = "⏳ 模型未就绪（" + (vw ? "视频" + vw + "x" + vh : "无视频") + "）";
@@ -808,10 +816,9 @@
                     if (topStatus) topStatus.innerText = "⏳ 视频还没出画面，请允许摄像头";
                 } else {
                     try {
-                        // Use video's own clock so VIDEO mode keeps monotonically increasing timestamps;
-                        // performance.now() can jump relative to the media clock and drop frames.
-                        const ts = (video.currentTime * 1000) || performance.now();
-                        handLandmarker.detectForVideo(video, ts, onResults);
+                        // Monotonic timestamp: video.currentTime can be 0 or jump; keep strictly increasing.
+                        lastDetectTs = Math.max(lastDetectTs + 1, performance.now());
+                        handLandmarker.detectForVideo(video, lastDetectTs, onResults);
                     } catch (e) {
                         console.warn("detectForVideo error:", e);
                         if (topStatus) topStatus.innerText = "❌ 检测报错: " + e.message;
